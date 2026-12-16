@@ -72,7 +72,7 @@ end
 local function midi_config(id, name)
     return {
         name=name,
-        event=function(_) fire_led(id) end
+        event=function(_) --[[ fire_led(id) ]]end
     }
 end
 

@@ -1,5 +1,3 @@
--- -*- lua-indent-level: 4; -*-
-
 --[[
     Support for MIDI, grid and arc ports from script's parameter setup
     (rather than using indices and the global port list).
@@ -152,3 +150,8 @@ return {
             return setup(header .. " [arcs]", arc, {"key", "delta"}, callbacks)
         end
 }
+
+
+--[[ Local Variables:    ]]
+--[[ lua-indent-level: 4 ]]
+--[[ End:                ]]

@@ -102,13 +102,13 @@ end
 ]]
 
 local function arc_config(id, name)
-    local curr_pos = { }        --  table of current positions 
+    local curr_pos = { }        --  table of current positions
     local key_down = { }        --  table of T/F for pressed
-    
+
     local function refresh()
         local dev = endpoints.arcs[id]
         dev:all(0)
-        
+
         for i = 1, 4 do
             local level = (key_down[i] and 15 or 4)
             dev:led(i, (curr_pos[i] or 1), level)
@@ -116,7 +116,7 @@ local function arc_config(id, name)
 
         dev:refresh()
     end
-    
+
     return {
         name=name,
         delta=function (n, d)
@@ -143,16 +143,21 @@ local function arc_config(id, name)
     }
 end
 
+--[[
+    Group our demo configs under `config` for convenience.
+    We take them apart in `init()`.
+]]
+
 local config = {
     --[[
         For MIDI we have three app-level endpoints for which
         we're indexing as "keys", "pads" and "knobs". We
         indicate MIDI activity from them (we aren't
         yet sending anything in this demo).
-        
+
         For grids we have m64 and m128: we respond to presses
         by lighting the buttons.
-        
+
         We have a single arc.
     ]]
 
@@ -171,9 +176,11 @@ local config = {
 }
 
 function init()
-    endpoints.midi = ports.setup_midi("Endpoints", config.midi)
-    endpoints.grids = ports.setup_grids("Endpoints", config.grids)
-    endpoints.arcs = ports.setup_arcs("Endpoints", config.arcs)
+    local PARAM_HEADER = "Endpoints"
+
+    endpoints.midi = ports.setup_midi(PARAM_HEADER, config.midi)
+    endpoints.grids = ports.setup_grids(PARAM_HEADER, config.grids)
+    endpoints.arcs = ports.setup_arcs(PARAM_HEADER, config.arcs)
 
     params:default()        --  Recall default setup.
 end
@@ -241,3 +248,7 @@ function redraw()
 
     screen.update()
 end
+
+--[[ Local Variables:    ]]
+--[[ lua-indent-level: 4 ]]
+--[[ End:                ]]

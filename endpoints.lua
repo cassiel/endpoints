@@ -2,12 +2,14 @@
 -- Utility for presenting MIDI,
 -- grid and arc endpoints as
 -- script parameters. This is a demo
--- script to monitor events.
+-- script to monitor events on the
+-- screen. Do check out the
+-- parameter page.
 -- Enc 1 = page (MIDI/Grids/Arcs).
 --
 -- Nick Rothwell, nick@cassiel.com.
 
--- Development: purge lib on reload:
+-- Development: purge lib on reload, to avoid caching:
 
 for k, _ in pairs(package.loaded) do
     if k:find("endpoints.", 1, true) == 1 then
@@ -19,8 +21,13 @@ end
 local ports = require "endpoints.lib.endpoints"
 local UI = require "ui"
 
--- endpoints will eventually be {midi=xxx, arcs=xxx, grids=xxx}
-local endpoints = { }
+--[[
+    `endpoints` will eventually be `{midi=xxx, arcs=xxx, grids=xxx}`
+    where each `xxx` is a table from short name to a norns-native
+    endpoint. Callback hell, so we plug it dynamically.
+]]
+
+--[[ local ]] endpoints = { }
 
 local pageNames = {"MIDI", "Grids", "Arcs"}
 local pages = UI.Pages.new(1, #pageNames)
@@ -39,20 +46,21 @@ local function led_level(key)
     return (leds_on[key] and 15 or 1)
 end
 
-local coroutine_ids = { }
-
 --[[
     "Fire" an LED: turn it on for a fraction of a second.
     (It might be an LED that's not on the current page,
-    but we redraw anyway.)
+    but we redraw anyway.) Coroutine IDs mapped from
+    endpoint short name (key).
 ]]
+
+local coroutine_ids = { }
 
 local function fire_led(key)
     -- Kill any existing "off"-timer:
     local cr = coroutine_ids[key]
     if cr then clock.cancel(cr) end
 
-    -- Timer for the "off":
+    -- Timer for the "on" ... "off":
     coroutine_ids[key] = clock.run(
         function()
             leds_on[key] = true
@@ -65,14 +73,18 @@ local function fire_led(key)
 end
 
 --[[
-    Configuration for MIDI input: just flash the
-    on-screen LED blocks.
+    Callback configuration for MIDI input:
+    just flash the on-screen LED block,
+    ignore any MIDI payload.
+
+    (Bad naming here: "id" is the short name,
+    "name" is the long name.)
 ]]
 
 local function midi_config(id, name)
     return {
         name=name,
-        event=function(_) --[[ fire_led(id) ]]end
+        event=function(_) fire_led(id) end
     }
 end
 
@@ -98,7 +110,8 @@ local function grid_config(id, name)
 end
 
 --[[
-    Configuration for arc.
+    Configuration for arc. We track a cursor position
+    and encoder press up/down.
 ]]
 
 local function arc_config(id, name)
@@ -106,6 +119,7 @@ local function arc_config(id, name)
     local key_down = { }        --  table of T/F for pressed
 
     local function refresh()
+        -- Refresh four rings (always):
         local dev = endpoints.arcs[id]
         dev:all(0)
 
@@ -158,7 +172,8 @@ local config = {
         For grids we have m64 and m128: we respond to presses
         by lighting the buttons.
 
-        We have a single arc.
+        We have a single arc. We track encoder turn and
+        press for each ring with a single-LED indicator.
     ]]
 
     midi={

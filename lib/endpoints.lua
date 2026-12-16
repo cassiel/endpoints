@@ -7,10 +7,10 @@
     make sense to the script).
 
     Argument: table of:
-        key -> name * (msg callback)
+        key -> table of {name: long name ... + appropriate callbacks}
 
     Result returned: table of:
-        key -> (MIDI endpoint index, for transmission)
+        key -> (endpoint index, for transmission)
         NB: this returned table is mutable, if params change!
 
     Side-effect: parameters registered in PARAMETERS page.

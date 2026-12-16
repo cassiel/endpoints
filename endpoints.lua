@@ -1,7 +1,8 @@
 -- ## endpoints
 -- Utility for presenting MIDI,
 -- grid and arc endpoints as
--- params.
+-- script parameters. This is a demo
+-- script to monitor events.
 -- Enc 1 = page (MIDI/Grids/Arcs).
 --
 -- Nick Rothwell, nick@cassiel.com.
@@ -28,7 +29,7 @@ local devGroupNames = {"midi", "grids", "arcs"}     -- See calls in init().
 --[[
     A table which specifies which activity "LEDs"
     are on because of device input. No entry == off.
-    These are across all display pages.
+    These are common across all display pages.
 ]]
 
 local leds_on = { }
@@ -63,45 +64,116 @@ local function fire_led(key)
     )
 end
 
+--[[
+    Configuration for MIDI input: just flash the
+    on-screen LED blocks.
+]]
+
+local function midi_config(id, name)
+    return {
+        name=name,
+        event=function(_) fire_led(id) end
+    }
+end
+
+--[[
+    Configuration for grids (respond to "key"
+    by lighting on-device LED).
+]]
+
+local function grid_config(id, name)
+    return {
+        name=name,
+        key=function (x, y, state)
+            fire_led(id)
+            if endpoints.grids then
+                local dev = endpoints.grids[id]
+                dev:led(x, y, ((state == 1) and 15 or 0))
+                dev:refresh()
+            else
+                print("no endpoint for " .. id)
+            end
+        end
+    }
+end
+
+--[[
+    Configuration for arc.
+]]
+
+local function arc_config(id, name)
+    local curr_pos = { }        --  table of current positions 
+    local key_down = { }        --  table of T/F for pressed
+    
+    local function refresh()
+        local dev = endpoints.arcs[id]
+        dev:all(0)
+        
+        for i = 1, 4 do
+            local level = (key_down[i] and 15 or 4)
+            dev:led(i, (curr_pos[i] or 1), level)
+        end
+
+        dev:refresh()
+    end
+    
+    return {
+        name=name,
+        delta=function (n, d)
+            fire_led(id)
+            if endpoints.arcs then
+                local p = curr_pos[n] or 1
+                -- Damned Lua 1-base:
+                p = ((p + d - 1) % 64) + 1
+                curr_pos[n] = p
+                refresh()
+            else
+                print("no endpoint for " .. id)
+            end
+        end,
+        key=function (n, z)
+            fire_led(id)
+            if endpoints.arcs then
+                key_down[n] = (z == 1)
+                refresh()
+            else
+                print("no endpoint for " .. id)
+            end
+        end
+    }
+end
+
 local config = {
+    --[[
+        For MIDI we have three app-level endpoints for which
+        we're indexing as "keys", "pads" and "knobs". We
+        indicate MIDI activity from them (we aren't
+        yet sending anything in this demo).
+        
+        For grids we have m64 and m128: we respond to presses
+        by lighting the buttons.
+        
+        We have a single arc.
+    ]]
+
     midi={
-        keys={
-            name="Keyboard",
-            event=function(_) fire_led("keys") end
-        },
-        pads={
-            name="Drum Pads",
-            event=function(_) fire_led("pads") end
-        },
-        knobs={
-            name="Controller Box",
-            event=function(_) fire_led("knobs") end
-        }
+        keys=midi_config("keys", "Keyboard"),
+        pads=midi_config("pads", "Drum Pads"),
+        knobs=midi_config("knobs", "Controller Box")
     },
     grids={
-        gs={
-            name="Greyscale 64",
-            key=function (_, _) fire_led("gs") end
-        },
-        m128={
-            name="Grid 128",
-            key=function (_, _) fire_led("m128") end
-        }
+        m64=grid_config("m64", "Grid 64"),
+        m128=grid_config("m128", "Grid 128")
     },
-    arcs={ }
+    arcs={
+        arc=arc_config("arc", "My Arc")
+    }
 }
 
 function init()
-    --[[
-        We have three app-level endpoints for MIDI which
-        we're calling "keys", "pads" and "knobs". We
-        indicate MIDI activity from them (we aren't
-        yet sending anything in this demo).
-    ]]
-
     endpoints.midi = ports.setup_midi("Endpoints", config.midi)
     endpoints.grids = ports.setup_grids("Endpoints", config.grids)
-    endpoints.arcs = ports.setup_grids("Endpoints", config.arcs)
+    endpoints.arcs = ports.setup_arcs("Endpoints", config.arcs)
 
     params:default()        --  Recall default setup.
 end
@@ -145,7 +217,7 @@ function redraw()
 
     for i, k in ipairs(sorted_keys(endpoints[groupName])) do
         local v = endpoints[groupName][k]
-        if not k:find("_", 1, true) then
+        if not k:find("_", 1, true) then    -- Ignore "_ids" etc.
             screen.level(led_level(k))
             screen.rect(3, y - 5, 4, 13)
             screen.fill()

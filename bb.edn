@@ -1,4 +1,6 @@
 ;; TODO: did we ever have Babashka working on norns?
 
+;; Requires `luaunit` and `inspect` (via luarocks).
+
 {:tasks {test {:doc "Run tests (from parent directory)"
                :task (shell {:dir ".."} "lua endpoints/lib/test-all.lua")}}}

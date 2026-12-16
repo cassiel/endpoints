@@ -133,7 +133,7 @@ function redraw()
     screen.move(128, 5)
     screen.level(15)
     screen.text_right(title)
-    
+
     local groupName = devGroupNames[pages.index]
 
     local y = 15

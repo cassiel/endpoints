@@ -24,10 +24,10 @@ local UI = require "ui"
 --[[
     `endpoints` will eventually be `{midi=xxx, arcs=xxx, grids=xxx}`
     where each `xxx` is a table from short name to a norns-native
-    endpoint. Callback hell, so we plug it dynamically.
+    endpoint. (Callback hell, so we plug it dynamically.)
 ]]
 
---[[ local ]] endpoints = { }
+local endpoints = { }
 
 local pageNames = {"MIDI", "Grids", "Arcs"}
 local pages = UI.Pages.new(1, #pageNames)
@@ -244,7 +244,7 @@ function redraw()
             screen.rect(3, y - 5, 4, 13)
             screen.fill()
 
-            local id =  endpoints[groupName]._ids[k]
+            local id = endpoints[groupName]._ids[k]
             screen.level(3)
             screen.move(10, y)
             screen.text(config[groupName][k].name)

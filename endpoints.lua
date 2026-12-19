@@ -174,6 +174,8 @@ local config = {
 
         We have a single arc. We track encoder turn and
         press for each ring with a single-LED indicator.
+        
+        Make sure map key and id match for each entry.
     ]]
 
     midi={
@@ -222,7 +224,7 @@ end
 
 function redraw()
     screen.clear()
-    pages:redraw()
+    pages:redraw()          -- Display the page tabs.
     local title = pageNames[pages.index]
     screen.move(128, 5)
     screen.level(15)

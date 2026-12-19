@@ -132,7 +132,6 @@ end
 
 local function setup(header, dev_table, callback_fns, callbacks)
     params:add_separator(header)
-    -- return setup_midi(callbacks)
     return setup_devices(dev_table, callback_fns, callbacks)
 end
 

@@ -27,13 +27,13 @@
 
 local function setup_devices(dev_table, callback_fns, callbacks)
     --[[
-        Set up MIDI endpoints via virtual ports. We're building a map
+        Set up endpoints via virtual ports. We're building a map
         from application keys to virtual port indices; it's possible
         to swap other devices into these ports after the fact.
     ]]
 
     --[[
-        Result: map from keys to vport indices (mutable!):
+        Map from keys to vport indices (mutable!):
     ]]
     local keys_to_ids = { }
 
@@ -149,7 +149,6 @@ return {
             return setup(header .. " [arcs]", arc, {"key", "delta"}, callbacks)
         end
 }
-
 
 --[[ Local Variables:    ]]
 --[[ lua-indent-level: 4 ]]

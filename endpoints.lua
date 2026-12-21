@@ -22,9 +22,9 @@ local ports = require "endpoints.lib.endpoints"
 local UI = require "ui"
 
 --[[
-    `endpoints` will eventually be `{midi=xxx, arcs=xxx, grids=xxx}`
+    `endpoints` will be populated as `{midi=xxx, arcs=xxx, grids=xxx}`
     where each `xxx` is a table from short name to a norns-native
-    endpoint. (Callback hell, so we plug it dynamically.)
+    endpoint. This is how we transmit.
 ]]
 
 local endpoints = { }
@@ -76,15 +76,12 @@ end
     Callback configuration for MIDI input:
     just flash the on-screen LED block,
     ignore any MIDI payload.
-
-    (Bad naming here: "id" is the short name,
-    "name" is the long name.)
 ]]
 
-local function midi_config(id, name)
+local function midi_config(key, name)
     return {
         name=name,
-        event=function(_) fire_led(id) end
+        event=function(_) fire_led(key) end
     }
 end
 
@@ -93,17 +90,17 @@ end
     by lighting on-device LED).
 ]]
 
-local function grid_config(id, name)
+local function grid_config(key, name)
     return {
         name=name,
         key=function (x, y, state)
-            fire_led(id)
+            fire_led(key)
             if endpoints.grids then
-                local dev = endpoints.grids[id]
+                local dev = endpoints.grids[key]
                 dev:led(x, y, ((state == 1) and 15 or 0))
                 dev:refresh()
             else
-                print("no endpoint for " .. id)
+                print("no endpoint for " .. key)
             end
         end
     }
@@ -114,13 +111,13 @@ end
     and encoder press up/down.
 ]]
 
-local function arc_config(id, name)
+local function arc_config(key, name)
     local curr_pos = { }        --  table of current positions
     local key_down = { }        --  table of T/F for pressed
 
     local function refresh()
         -- Refresh four rings (always):
-        local dev = endpoints.arcs[id]
+        local dev = endpoints.arcs[key]
         dev:all(0)
 
         for i = 1, 4 do
@@ -134,7 +131,7 @@ local function arc_config(id, name)
     return {
         name=name,
         delta=function (n, d)
-            fire_led(id)
+            fire_led(key)
             if endpoints.arcs then
                 local p = curr_pos[n] or 1
                 -- Damned Lua 1-base:
@@ -142,16 +139,16 @@ local function arc_config(id, name)
                 curr_pos[n] = p
                 refresh()
             else
-                print("no endpoint for " .. id)
+                print("no endpoint for " .. key)
             end
         end,
         key=function (n, z)
-            fire_led(id)
+            fire_led(key)
             if endpoints.arcs then
                 key_down[n] = (z == 1)
                 refresh()
             else
-                print("no endpoint for " .. id)
+                print("no endpoint for " .. key)
             end
         end
     }

@@ -25,6 +25,8 @@
     callback_fns: ["event"], ["key"], ["key, "delta"].
 ]]
 
+local M = { }
+
 local function setup_devices(dev_table, callback_fns, callbacks)
     --[[
         Set up endpoints via virtual ports. We're building a map
@@ -135,20 +137,19 @@ local function setup(header, dev_table, callback_fns, callbacks)
     return setup_devices(dev_table, callback_fns, callbacks)
 end
 
-return {
-    setup_midi =
-        function (header, callbacks)
-            return setup(header .. " [MIDI]", midi, {"event"}, callbacks)
-        end,
-    setup_grids =
-        function (header, callbacks)
-            return setup(header .. " [grids]", grid, {"key"}, callbacks)
-        end,
-    setup_arcs =
-        function (header, callbacks)
-            return setup(header .. " [arcs]", arc, {"key", "delta"}, callbacks)
-        end
-}
+function M.setup_midi(header, callbacks)
+    return setup(header .. " [MIDI]", midi, {"event"}, callbacks)
+end
+
+function M.setup_grids(header, callbacks)
+    return setup(header .. " [grids]", grid, {"key"}, callbacks)
+end
+
+function M.setup_arcs(header, callbacks)
+    return setup(header .. " [arcs]", arc, {"key", "delta"}, callbacks)
+end
+
+return M
 
 --[[ Local Variables:    ]]
 --[[ lua-indent-level: 4 ]]

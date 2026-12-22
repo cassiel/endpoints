@@ -77,19 +77,19 @@ function test_Endpoint:testSetup()
     local result = ports.setup_midi("TestApp", {
         port_a = {
             name="Port A",
-            event=function(x)
+            event=function (x)
                 table.insert(self.log, "event.A")
             end
         },
         port_z = {
             name="Port Z",
-            event=function(x)
+            event=function (x)
                 table.insert(self.log, "event.Z")
             end
         },
         port_b = {
             name="Port B",
-            event=function(x)
+            event=function (x)
                 table.insert(self.log, "event.B")
             end
         }
@@ -118,7 +118,7 @@ function test_Endpoint:testParamChange()
     local result = ports.setup_midi("TestApp", {
                                         port_a = {
                                             name="Port A",
-                                            event=function(x)
+                                            event=function (x)
                                                 table.insert(self.log, "event.A")
                                             end
                                         }
@@ -134,7 +134,7 @@ function test_Endpoint:testEvent()
     ports.setup_midi("TestApp", {
                          port_a = {
                              name="Port A",
-                             event=function(x)
+                             event=function (x)
                                  table.insert(self.log, "event.A: " .. x)
                              end
                          }
@@ -163,7 +163,7 @@ function test_Endpoint:testTransmitNoParamChange()
         {
             port_a = {
                 name="Port A",
-                event=function(x)
+                event=function (x)
                     table.insert(self.log, "UNEXPECTED")
                 end
             }

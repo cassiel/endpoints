@@ -31,6 +31,9 @@
     endpoint. This is how we transmit.
 ]]
 
+-- TEMPORARY:
+-- local inspect = require "inspect"
+
 local M = {
     pageNames = {"MIDI", "Grids", "Arcs"},
     devGroupNames = {"midi", "grids", "arcs"},
@@ -186,7 +189,7 @@ end
 --[[
     Redraw: `index` here is for our own pages,
     from 1, not the script's pages as a whole.
-    
+
     Assume the screen has been cleared and
     the page tabs drawn. We don't do the
     `screen.update()` here.
@@ -203,7 +206,7 @@ function M.redraw()
 
     screen.clear()
     M.pages:redraw()          -- Display the page tabs.
-    
+
     local idx = M.pages.index
     local title = M.pageNames[idx]
     screen.move(128, 5)
@@ -243,36 +246,31 @@ function M.redraw()
             y = y + 12
         end
     end
-    
+
     screen.update()
 end
 
-local function setup_type(header, dev_table, callback_fns, callbacks)
-    params:add_separator(header)
+local function setup_type(app_name, dev_table, callback_fns, callbacks)
+    params:add_separator(app_name)
     return setup_devices(dev_table, callback_fns, callbacks)
 end
 
-local function setup_midi(header, callbacks)
-    return setup_type(header .. " [MIDI]", midi, {"event"}, callbacks)
-end
-
-local function setup_grids(header, callbacks)
-    return setup_type(header .. " [grids]", grid, {"key"}, callbacks)
-end
-
-local function setup_arcs(header, callbacks)
-    return setup_type(header .. " [arcs]", arc, {"key", "delta"}, callbacks)
-end
-
-function M.setup(pages, config)
+function M.setup_midi(pages, app_name, callbacks)
     M.pages = pages
+    -- print("midi inside setup_midi", inspect(midi))
+    M.endpoints.midi = setup_type(app_name .. " [MIDI]", midi, {"event"}, callbacks)
+end
 
-    local PARAM_HEADER = "Endpoints"
+function M.setup_grids(pages, app_name, callbacks)
+    M.pages = pages
+    -- print("grid inside setup_grids", inspect(grid))
+    M.endpoints.grids = setup_type(app_name .. " [grids]", grid, {"key"}, callbacks)
+end
 
-    M.config = config
-    M.endpoints.midi = setup_midi(PARAM_HEADER, config.midi)
-    M.endpoints.grids = setup_grids(PARAM_HEADER, config.grids)
-    M.endpoints.arcs = setup_arcs(PARAM_HEADER, config.arcs)
+function M.setup_arcs(pages, app_name, callbacks)
+    M.pages = pages
+    -- print("arc inside setup_arcs", inspect(arc))
+    M.endpoints.arcs = setup_type(app_name .. " [arcs]", arc, {"key", "delta"}, callbacks)
 end
 
 return M

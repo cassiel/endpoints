@@ -18,7 +18,8 @@ for k, _ in pairs(package.loaded) do
     end
 end
 
-local ports = require "endpoints.lib.endpoints"
+-- local ports = require "endpoints.lib.endpoints"
+local ports = include "lib/endpoints"
 local UI = require "ui"
 
 local pages = UI.Pages.new(1, #ports.pageNames)

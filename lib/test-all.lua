@@ -20,6 +20,43 @@ function test_Start.testStart()
     lu.assertEquals({A=1, B=2}, {B=2, A=1})
 end
 
+test_Config = { }
+
+function test_Config:setUp()
+    setup_common()
+
+    midi = { }
+    midi.vports = { "...", "...", "..." }
+    midi.devices = { }
+
+    function midi.connect(i)
+        midi.devices[i] =
+            midi.devices[i] or {
+                name="midi.connected(" .. i .. ")",
+                send=function (self, x) end
+            }
+        return midi.devices[i]
+    end
+end
+
+function test_Config:tearDown()
+end
+
+function test_Config:testConfigPresent()
+    ports.setup_midi(
+        pages,
+        "TestApp",
+        {
+            port_a = {
+                name="Port A",
+                event=function(_) end
+            }
+        }
+    )
+
+    lu.assertEquals(ports.config.midi.port_a.name, "Port A")
+end
+
 test_Endpoint = { }
 
 function test_Endpoint:setUp()

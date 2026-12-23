@@ -144,7 +144,10 @@ local config = {
 }
 
 function init()
-    ports.setup(pages, config)
+    ports.setup_midi(pages, "Demo", config.midi)
+    ports.setup_grids(pages, "Demo", config.grids)
+    ports.setup_arcs(pages, "Demo", config.arcs)
+    
     params:default()        --  Recall default setup.
 end
 

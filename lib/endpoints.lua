@@ -259,18 +259,26 @@ function M.setup_midi(pages, app_name, callbacks)
     M.pages = pages
     -- print("midi inside setup_midi", inspect(midi))
     M.endpoints.midi = setup_type(app_name .. " [MIDI]", midi, {"event"}, callbacks)
+
+    -- Hack: a way of finding the names.
+    M.config = M.config or { }
+    M.config.midi = callbacks
 end
 
 function M.setup_grids(pages, app_name, callbacks)
     M.pages = pages
     -- print("grid inside setup_grids", inspect(grid))
     M.endpoints.grids = setup_type(app_name .. " [grids]", grid, {"key"}, callbacks)
+    M.config = M.config or { }
+    M.config.grids = callbacks
 end
 
 function M.setup_arcs(pages, app_name, callbacks)
     M.pages = pages
     -- print("arc inside setup_arcs", inspect(arc))
     M.endpoints.arcs = setup_type(app_name .. " [arcs]", arc, {"key", "delta"}, callbacks)
+    M.config = M.config or { }
+    M.config.arcs = callbacks
 end
 
 return M

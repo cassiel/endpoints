@@ -158,7 +158,7 @@ function test_Endpoint:testEvent()
 end
 
 function test_Endpoint:testTransmitNoParamChange()
-    m = ports.setup_midi(
+    m = ports.setup{midi={
         "TestApp",
         {
             port_a = {
@@ -168,7 +168,7 @@ function test_Endpoint:testTransmitNoParamChange()
                 end
             }
         }
-    )
+    }}
 
     dev = midi.connect(1)
     m.port_a:send{7, 8, 9}
@@ -270,7 +270,7 @@ function test_ArcGroup:tearDown()
 end
 
 function test_ArcGroup:testSetup()
-    local result = ports.setup_arcs(
+    local result = ports.setup{arcs={
         "ArcApp",
         {
             arc_port = {
@@ -282,7 +282,8 @@ function test_ArcGroup:testSetup()
                     table.insert(self.log, "key n=" .. n .. " d=" .. d)
                 end
             }
-    })
+        }
+    }}
 
     lu.assertEquals(
         self.log,
@@ -296,12 +297,12 @@ function test_ArcGroup:testSetup()
 end
 
 function test_ArcGroup:testTransmitToArc()
-    local result = ports.setup_arcs(
+    local result = ports.setup{arcs={
         "ArcApp",
         {
             arc_port = {name="Arc 4"}
         }
-    )
+    }}
 
     result.arc_port:led(1, 20, 15)
 
@@ -317,7 +318,7 @@ function test_ArcGroup:testTransmitToArc()
 end
 
 function test_ArcGroup:testReceiveFromArc()
-    local result = ports.setup_arcs(
+    local result = ports.setup{arcs={
         "ArcApp",
         {
             arc_port = {
@@ -327,7 +328,7 @@ function test_ArcGroup:testReceiveFromArc()
                 end
             }
         }
-    )
+    }}
 
     arc.devices[1].key(1, 1)    -- Should be ignored - no callback.
     arc.devices[1].delta(1, 5)

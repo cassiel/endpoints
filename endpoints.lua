@@ -5,7 +5,7 @@
 -- script to monitor events on the
 -- screen. Do check out the
 -- parameter page.
--- Enc 1 = page (MIDI/Grids/Arcs).
+-- Enc 1 = page select.
 --
 -- Nick Rothwell, nick@cassiel.com.
 
@@ -24,7 +24,9 @@ local UI = require "ui"
 local pages = UI.Pages.new(1, #ports.pageNames)
 
 --[[
-    Callback configuration for MIDI input:
+    Callback configuration for MIDI input.
+    No script action, but endpoints will
+    flash the on-screen LED.
     just flash the on-screen LED block,
     ignore any MIDI payload.
 ]]
@@ -32,7 +34,7 @@ local pages = UI.Pages.new(1, #ports.pageNames)
 local function midi_config(key, name)
     return {
         name=name,
-        event=function(_) --[[ fire_led(key) ]] end
+        event=function(_) end
     }
 end
 
@@ -120,7 +122,7 @@ local config = {
         For grids we have m64 and m128: we respond to presses
         by lighting the buttons.
 
-        We have a single arc. We track encoder turn and
+        We declare a single arc. We track encoder turn and
         press for each ring with a single-LED indicator.
         
         Make sure map key and id match for each entry.

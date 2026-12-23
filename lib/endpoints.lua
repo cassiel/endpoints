@@ -37,6 +37,45 @@ local M = {
     endpoints = { }
 }
 
+--[[
+    A table which specifies which activity "LEDs"
+    are on because of device input. No entry == off.
+    These are common across all display pages.
+]]
+
+local leds_on = { }
+
+local function led_level(key)
+    -- print("leds_on[" .. key .. "] = " .. (leds_on[key] and "T" or "F"))
+    return (leds_on[key] and 15 or 1)
+end
+
+--[[
+    "Fire" an on-screen LED: turn it on for a fraction of a second.
+    (It might be an LED that's not on the current page,
+    but we redraw anyway.) Coroutine IDs mapped from
+    endpoint short name (key).
+]]
+
+local coroutine_ids = { }
+
+local function fire_led(key)
+    -- Kill any existing "off"-timer:
+    local cr = coroutine_ids[key]
+    if cr then clock.cancel(cr) end
+
+    -- Timer for the "on" ... "off":
+    coroutine_ids[key] = clock.run(
+        function ()
+            leds_on[key] = true
+            M.redraw()
+            clock.sleep(0.1)
+            leds_on[key] = false
+            M.redraw()
+        end
+    )
+end
+
 local function setup_devices(dev_table, callback_fns, callbacks)
     --[[
         Set up endpoints via virtual ports. We're building a map
@@ -107,6 +146,8 @@ local function setup_devices(dev_table, callback_fns, callbacks)
                             local f = callbacks[key][cb_name]
                             -- Ignore if we've not provided a callback:
                             if f then f(a, b, c) end
+                            -- On-screen monitor regardless:
+                            fire_led(key)
                         end
                     end
                 end
@@ -140,45 +181,6 @@ local function setup_devices(dev_table, callback_fns, callbacks)
     -- This one helps with unit tests(!):
     keys_to_devices._ids = keys_to_ids
     return keys_to_devices
-end
-
---[[
-    A table which specifies which activity "LEDs"
-    are on because of device input. No entry == off.
-    These are common across all display pages.
-]]
-
-local leds_on = { }
-
-local function led_level(key)
-    -- print("leds_on[" .. key .. "] = " .. (leds_on[key] and "T" or "F"))
-    return (leds_on[key] and 15 or 1)
-end
-
---[[
-    "Fire" an on-screen LED: turn it on for a fraction of a second.
-    (It might be an LED that's not on the current page,
-    but we redraw anyway.) Coroutine IDs mapped from
-    endpoint short name (key).
-]]
-
-local coroutine_ids = { }
-
-local function fire_led(key)
-    -- Kill any existing "off"-timer:
-    local cr = coroutine_ids[key]
-    if cr then clock.cancel(cr) end
-
-    -- Timer for the "on" ... "off":
-    coroutine_ids[key] = clock.run(
-        function ()
-            leds_on[key] = true
-            M.redraw()
-            clock.sleep(0.1)
-            leds_on[key] = false
-            M.redraw()
-        end
-    )
 end
 
 --[[

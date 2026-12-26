@@ -6,6 +6,12 @@ local inspect = require "inspect"
 
 local ports = require "endpoints.lib.endpoints"
 
+local function setup_common()
+    clock = { }
+    function clock.run(_) end
+    function clock.cancel(_) end
+end
+
 test_Start = { }
 
 function test_Start.testStart()
@@ -14,14 +20,53 @@ function test_Start.testStart()
     lu.assertEquals({A=1, B=2}, {B=2, A=1})
 end
 
+test_Config = { }
+
+function test_Config:setUp()
+    setup_common()
+
+    midi = { }
+    midi.vports = { "...", "...", "..." }
+    midi.devices = { }
+
+    function midi.connect(i)
+        midi.devices[i] =
+            midi.devices[i] or {
+                name="midi.connected(" .. i .. ")",
+                send=function (self, x) end
+            }
+        return midi.devices[i]
+    end
+end
+
+function test_Config:tearDown()
+end
+
+function test_Config:testConfigPresent()
+    ports.setup_midi(
+        pages,
+        "TestApp",
+        {
+            port_a = {
+                name="Port A",
+                event=function(_) end
+            }
+        }
+    )
+
+    lu.assertEquals(ports.config.midi.port_a.name, "Port A")
+end
+
 test_Endpoint = { }
 
 function test_Endpoint:setUp()
+    setup_common()
+
     self.log = { }
     local log = self.log
 
     --[[
-        Mock out the MIDI library:
+        Mock out the norns MIDI library:
     ]]
     midi = { }
 
@@ -68,28 +113,30 @@ function test_Endpoint:setUp()
         self.actions = self.actions or { }
         self.actions[id] = callback
     end
+
+    pages = { }
 end
 
 function test_Endpoint:tearDown()
 end
 
 function test_Endpoint:testSetup()
-    local result = ports.setup_midi("TestApp", {
+    ports.setup_midi(pages, "TestApp", {
         port_a = {
             name="Port A",
-            event=function(x)
+            event=function (x)
                 table.insert(self.log, "event.A")
             end
         },
         port_z = {
             name="Port Z",
-            event=function(x)
+            event=function (x)
                 table.insert(self.log, "event.Z")
             end
         },
         port_b = {
             name="Port B",
-            event=function(x)
+            event=function (x)
                 table.insert(self.log, "event.B")
             end
         }
@@ -111,30 +158,30 @@ function test_Endpoint:testSetup()
             "set_action port_z"
         }
     )
-    lu.assertEquals(result._ids, {port_a=1, port_b=2, port_z=3})
+    lu.assertEquals(ports.endpoints.midi._ids, {port_a=1, port_b=2, port_z=3})
 end
 
 function test_Endpoint:testParamChange()
-    local result = ports.setup_midi("TestApp", {
-                                        port_a = {
-                                            name="Port A",
-                                            event=function(x)
-                                                table.insert(self.log, "event.A")
-                                            end
-                                        }
+    ports.setup_midi(pages, "TestApp", {
+                         port_a = {
+                             name="Port A",
+                             event=function (x)
+                                 table.insert(self.log, "event.A")
+                             end
+                         }
     })
 
     local callback = params.actions.port_a
     callback(99)
 
-    lu.assertEquals(result._ids, {port_a=99})
+    lu.assertEquals(ports.endpoints.midi._ids, {port_a=99})
 end
 
 function test_Endpoint:testEvent()
-    ports.setup_midi("TestApp", {
+    ports.setup_midi(pages, "TestApp", {
                          port_a = {
                              name="Port A",
-                             event=function(x)
+                             event=function (x)
                                  table.insert(self.log, "event.A: " .. x)
                              end
                          }
@@ -158,12 +205,13 @@ function test_Endpoint:testEvent()
 end
 
 function test_Endpoint:testTransmitNoParamChange()
-    m = ports.setup_midi(
+    ports.setup_midi(
+        pages,
         "TestApp",
         {
             port_a = {
                 name="Port A",
-                event=function(x)
+                event=function (x)
                     table.insert(self.log, "UNEXPECTED")
                 end
             }
@@ -171,7 +219,7 @@ function test_Endpoint:testTransmitNoParamChange()
     )
 
     dev = midi.connect(1)
-    m.port_a:send{7, 8, 9}
+    ports.endpoints.midi.port_a:send{7, 8, 9}
 
     lu.assertEquals(
         self.log,
@@ -186,7 +234,8 @@ function test_Endpoint:testTransmitNoParamChange()
 end
 
 function test_Endpoint:testTransmitWithParamChange()
-    m = ports.setup_midi(
+    ports.setup_midi(
+        pages,
         "TestApp",
         {
             port_a = {
@@ -202,7 +251,7 @@ function test_Endpoint:testTransmitWithParamChange()
     params.actions.port_a(3)
 
     dev = midi.connect(3)
-    m.port_a:send{7, 8, 9}
+    ports.endpoints.midi.port_a:send{7, 8, 9}
 
     lu.assertEquals(
         self.log,
@@ -218,6 +267,8 @@ end
 test_ArcGroup = { }
 
 function test_ArcGroup:setUp()
+    setup_common()
+
     self.log = { }
     local log = self.log
 
@@ -270,7 +321,8 @@ function test_ArcGroup:tearDown()
 end
 
 function test_ArcGroup:testSetup()
-    local result = ports.setup_arcs(
+    ports.setup_arcs(
+        pages,
         "ArcApp",
         {
             arc_port = {
@@ -282,7 +334,8 @@ function test_ArcGroup:testSetup()
                     table.insert(self.log, "key n=" .. n .. " d=" .. d)
                 end
             }
-    })
+        }
+    )
 
     lu.assertEquals(
         self.log,
@@ -292,18 +345,20 @@ function test_ArcGroup:testSetup()
             "set_action arc_port"
         }
     )
-    lu.assertEquals(result._ids, {arc_port=1})
+    -- lu.assertEquals(result._ids, {arc_port=1})
+    lu.assertEquals(ports.endpoints.arcs._ids, {arc_port=1})
 end
 
 function test_ArcGroup:testTransmitToArc()
-    local result = ports.setup_arcs(
+    ports.setup_arcs(
+        pages,
         "ArcApp",
         {
             arc_port = {name="Arc 4"}
         }
     )
 
-    result.arc_port:led(1, 20, 15)
+    ports.endpoints.arcs.arc_port:led(1, 20, 15)
 
     lu.assertEquals(
         self.log,
@@ -317,17 +372,16 @@ function test_ArcGroup:testTransmitToArc()
 end
 
 function test_ArcGroup:testReceiveFromArc()
-    local result = ports.setup_arcs(
-        "ArcApp",
-        {
-            arc_port = {
-                name="Arc 4",
-                delta=function (n, d)
-                    table.insert(self.log, "arc callback n=" .. n .. " d=" .. d)
-                end
-            }
+    local callbacks = {
+        arc_port={
+            name="Arc 4",
+            delta=function (n, d)
+                table.insert(self.log, "arc callback n=" .. n .. " d=" .. d)
+            end
         }
-    )
+    }
+
+    ports.setup_arcs(pages, "ArcApp", callbacks)
 
     arc.devices[1].key(1, 1)    -- Should be ignored - no callback.
     arc.devices[1].delta(1, 5)
@@ -346,6 +400,8 @@ end
 test_GridGroup = { }
 
 function test_GridGroup:setUp()
+    setup_common()
+
     self.log = { }
     local log = self.log
 
@@ -398,7 +454,8 @@ function test_GridGroup:tearDown()
 end
 
 function test_GridGroup:testSetup()
-    local result = ports.setup_grids(
+    ports.setup_grids(
+        pages,
         "GridApp",
         {
             grid_port = {
@@ -417,18 +474,19 @@ function test_GridGroup:testSetup()
             "set_action grid_port"
         }
     )
-    lu.assertEquals(result._ids, {grid_port=1})
+    lu.assertEquals(ports.endpoints.grids._ids, {grid_port=1})
 end
 
 function test_GridGroup:testTransmitToGrid()
-    local result = ports.setup_grids(
+    ports.setup_grids(
+        pages,
         "GridApp",
         {
             grid_port = {name="Grid 4"}
         }
     )
 
-    result.grid_port:led(1, 20, 15)
+    ports.endpoints.grids.grid_port:led(1, 20, 15)
 
     lu.assertEquals(
         self.log,
@@ -442,7 +500,8 @@ function test_GridGroup:testTransmitToGrid()
 end
 
 function test_GridGroup:testReceiveFromGrid()
-    local result = ports.setup_grids(
+    ports.setup_grids(
+        pages,
         "GridApp",
         {
             grid_port = {

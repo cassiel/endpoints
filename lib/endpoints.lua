@@ -25,6 +25,60 @@
     callback_fns: ["event"], ["key"], ["key, "delta"].
 ]]
 
+--[[
+    `endpoints` will be populated as `{midi=xxx, arcs=xxx, grids=xxx}`
+    where each `xxx` is a table from short name to a norns-native
+    endpoint. This is how we transmit.
+]]
+
+-- TEMPORARY:
+-- local inspect = require "inspect"
+
+local M = {
+    pageNames = {"MIDI", "Grids", "Arcs"},
+    devGroupNames = {"midi", "grids", "arcs"},
+    endpoints = { }
+}
+
+--[[
+    A table which specifies which activity "LEDs"
+    are on because of device input. No entry == off.
+    These are common across all display pages.
+]]
+
+local leds_on = { }
+
+local function led_level(key)
+    -- print("leds_on[" .. key .. "] = " .. (leds_on[key] and "T" or "F"))
+    return (leds_on[key] and 15 or 1)
+end
+
+--[[
+    "Fire" an on-screen LED: turn it on for a fraction of a second.
+    (It might be an LED that's not on the current page,
+    but we redraw anyway.) Coroutine IDs mapped from
+    endpoint short name (key).
+]]
+
+local coroutine_ids = { }
+
+local function fire_led(key)
+    -- Kill any existing "off"-timer:
+    local cr = coroutine_ids[key]
+    if cr then clock.cancel(cr) end
+
+    -- Timer for the "on" ... "off":
+    coroutine_ids[key] = clock.run(
+        function ()
+            leds_on[key] = true
+            M.redraw()
+            clock.sleep(0.1)
+            leds_on[key] = false
+            M.redraw()
+        end
+    )
+end
+
 local function setup_devices(dev_table, callback_fns, callbacks)
     --[[
         Set up endpoints via virtual ports. We're building a map
@@ -95,6 +149,8 @@ local function setup_devices(dev_table, callback_fns, callbacks)
                             local f = callbacks[key][cb_name]
                             -- Ignore if we've not provided a callback:
                             if f then f(a, b, c) end
+                            -- On-screen monitor regardless:
+                            fire_led(key)
                         end
                     end
                 end
@@ -130,25 +186,102 @@ local function setup_devices(dev_table, callback_fns, callbacks)
     return keys_to_devices
 end
 
-local function setup(header, dev_table, callback_fns, callbacks)
-    params:add_separator(header)
+--[[
+    Redraw: `index` here is for our own pages,
+    from 1, not the script's pages as a whole.
+
+    Assume the screen has been cleared and
+    the page tabs drawn. We don't do the
+    `screen.update()` here.
+]]
+function M.redraw()
+    local function sorted_keys(t)
+        local result = { }
+        for k, _ in pairs(t) do
+            table.insert(result, k)
+        end
+        table.sort(result)
+        return result
+    end
+
+    screen.clear()
+    M.pages:redraw()          -- Display the page tabs.
+
+    local idx = M.pages.index
+    local title = M.pageNames[idx]
+    screen.move(128, 5)
+    screen.level(15)
+    screen.text_right(title)
+
+    local groupName = M.devGroupNames[idx]
+    local ep = M.endpoints[groupName]
+
+    local y = 15
+
+    --[[
+        Let's sort the keys, mainly for consistency. We're showing
+        the long names, which themselves might not be in order.
+    ]]
+
+    for i, k in ipairs(sorted_keys(ep)) do
+        local v = ep[k]
+        if not k:find("_", 1, true) then    -- Ignore "_ids" etc.
+            screen.level(led_level(k))
+            screen.rect(3, y - 5, 4, 13)
+            screen.fill()
+
+            local id = ep._ids[k]
+            screen.level(3)
+            screen.move(10, y)
+            screen.text(M.config[groupName][k].name)
+            -- print(">>> " .. config.midi[k].name .. ": " .. v.name .. " [" .. id .. "]")
+            y = y + 8
+
+            screen.move(10, y)
+            screen.level(5)
+            screen.text("[" .. id .. "]")
+            screen.move(25, y)
+            screen.level(15)
+            screen.text(v.name)
+            y = y + 12
+        end
+    end
+
+    screen.update()
+end
+
+local function setup_type(app_name, dev_table, callback_fns, callbacks)
+    params:add_separator(app_name)
     return setup_devices(dev_table, callback_fns, callbacks)
 end
 
-return {
-    setup_midi =
-        function (header, callbacks)
-            return setup(header .. " [MIDI]", midi, {"event"}, callbacks)
-        end,
-    setup_grids =
-        function (header, callbacks)
-            return setup(header .. " [grids]", grid, {"key"}, callbacks)
-        end,
-    setup_arcs =
-        function (header, callbacks)
-            return setup(header .. " [arcs]", arc, {"key", "delta"}, callbacks)
-        end
-}
+function M.setup_midi(pages, app_name, callbacks)
+    M.pages = pages
+    -- print("midi inside setup_midi", inspect(midi))
+    M.endpoints.midi = setup_type(app_name .. " [MIDI]", midi, {"event"}, callbacks)
+
+    -- Hack: a way of finding the names.
+    M.config = M.config or { }
+    M.config.midi = callbacks
+end
+
+function M.setup_grids(pages, app_name, callbacks)
+    M.pages = pages
+    -- print("grid inside setup_grids", inspect(grid))
+    M.endpoints.grids = setup_type(app_name .. " [grids]", grid, {"key"}, callbacks)
+    M.config = M.config or { }
+    M.config.grids = callbacks
+end
+
+function M.setup_arcs(pages, app_name, callbacks)
+    M.pages = pages
+    -- print("arc inside setup_arcs", inspect(arc))
+    M.endpoints.arcs = setup_type(app_name .. " [arcs]", arc, {"key", "delta"}, callbacks)
+    M.config = M.config or { }
+    M.config.arcs = callbacks
+end
+
+return M
 
 --[[ Local Variables:    ]]
 --[[ lua-indent-level: 4 ]]

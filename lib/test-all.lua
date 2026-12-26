@@ -1,10 +1,22 @@
 -- -*- lua-indent-level: 4; -*-
 -- Unit testing.
 
+-- Print errors before LuaUnit filters their stack traces.
+local original_xpcall = xpcall
+
+xpcall = function(fn, handler, ...)
+    return original_xpcall(fn, function(err)
+                               io.stderr:write(debug.traceback(tostring(err), 2), "\n")
+                               return handler(err)
+    end, ...)
+end
+
+
 local lu = require "luaunit"
 local inspect = require "inspect"
 
 local ports = require "endpoints.lib.endpoints"
+local device_group = require "endpoints.lib.device-group"
 
 local function setup_common()
     clock = { }
@@ -524,6 +536,71 @@ function test_GridGroup:testReceiveFromGrid()
             "grid callback x=1 y=2 state=15"
         }
     )
+end
+
+test_DeviceGroup = { }
+
+function test_DeviceGroup:setUp()
+    self.log = { }
+    local log = self.log
+
+    setup_common()
+
+    midi = { }
+    midi.vports = { "...", "...", "..." }
+    midi.devices = { }
+
+    function midi.connect(i)
+        midi.devices[i] =
+            midi.devices[i] or {
+                name="midi.connected(" .. i .. ")",
+                send=function (self, x) end
+            }
+        return midi.devices[i]
+    end
+
+    util = { }
+
+    function util.trim_string_to_width(str, w)
+        lu.assertNotNil(str)
+        return str
+    end
+
+    params = { }
+
+    -- TODO: in the docs this is id * label.
+    function params:add_separator(header)
+        table.insert(log, "add_separator " .. header)
+    end
+
+    function params:add_option(id, name, options, default)
+        table.insert(log, "add_option " .. id .. " " .. name .. " " .. inspect.inspect(options) .. " " .. default)
+    end
+
+    function params:set_action(id, callback)
+        table.insert(log, "set_action " .. id)
+
+        self.actions = self.actions or { }
+        self.actions[id] = callback
+    end
+
+    pages = { }
+end
+
+function test_DeviceGroup:tearDown()
+end
+
+function test_DeviceGroup:testBasics()
+    local callbacks = {
+        port_a = {
+            name="Port A",
+            event=function (x)
+                table.insert(self.log, "event.A")
+            end
+        }
+    }
+
+    local group = device_group.DeviceGroup.new("MyApp", "MIDI", midi, {"event"}, callbacks)
 end
 
 runner = lu.LuaUnit.new()

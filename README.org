@@ -1,0 +1,13 @@
+-*- mode: org; mode: visual-line; -*-
+#+STARTUP: indent
+
+*  endpoints
+
+Endpoint management (MIDI, grids, arcs) for norns devices.
+
+** TODO
+
+- [ ] Expand to allow the script to create its own pages alongside (in front of) the endpoints ones.
+- [ ] We refresh the current page on screen for any input data - it's not straightforward to work out whether the current page corresponds to the device category.
+- [ ] We should be able to return ={ }= (or even =nil=) for a category of device (MIDI / grid / arc) that we aren't interested in.
+- [ ] Overall performance (with arc): what's slowing us down?

@@ -133,11 +133,8 @@ local function setup_devices(dev_table, callback_fns, callbacks)
         ]]
         for _, cb_name in ipairs(callback_fns) do
             devices[i][cb_name] =
-                --[[
-                    Is there a better way of doing varargs? Grid/arc callbacks
-                    take two arguments.
-                ]]
-                function (a, b, c) -- !!!!!!! varargs!
+                function (...) -- !!!!!!! varargs!
+                    local arg = {...}
                     -- print("PORT [" .. i .. "]")
                     --[[
                         This is a filter: we see input from all active ports,
@@ -148,7 +145,7 @@ local function setup_devices(dev_table, callback_fns, callbacks)
                         if i == id then
                             local f = callbacks[key][cb_name]
                             -- Ignore if we've not provided a callback:
-                            if f then f(a, b, c) end
+                            if f then f(table.unpack(arg)) end
                             -- On-screen monitor regardless:
                             fire_led(key)
                         end

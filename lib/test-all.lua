@@ -11,82 +11,17 @@ xpcall = function(fn, handler, ...)
     end, ...)
 end
 
-
 local lu = require "luaunit"
 local inspect = require "inspect"
 
 local ports = require "endpoints.lib.endpoints"
 local device_group = require "endpoints.lib.device-group"
 
-local function setup_common()
-    clock = { }
-    function clock.run(_) end
-    function clock.cancel(_) end
-end
-
-test_Start = { }
-
-function test_Start.testStart()
-    lu.assertEquals(1, 1)
-    lu.assertEquals({1, 2}, {1, 2})
-    lu.assertEquals({A=1, B=2}, {B=2, A=1})
-end
-
-test_Config = { }
-
-function test_Config:setUp()
-    setup_common()
-
-    midi = { }
-    midi.vports = { "...", "...", "..." }
-    midi.devices = { }
-
-    function midi.connect(i)
-        midi.devices[i] =
-            midi.devices[i] or {
-                name="midi.connected(" .. i .. ")",
-                send=function (self, x) end
-            }
-        return midi.devices[i]
-    end
-end
-
-function test_Config:tearDown()
-end
-
-function test_Config:testConfigPresent()
-    ports.setup_midi(
-        pages,
-        "TestApp",
-        {
-            port_a = {
-                name="Port A",
-                event=function(_) end
-            }
-        }
-    )
-
-    lu.assertEquals(ports.config.midi.port_a.name, "Port A")
-end
-
-test_Endpoint = { }
-
-function test_Endpoint:setUp()
-    setup_common()
-
+local function setup_common(self)
     self.log = { }
     local log = self.log
 
-    --[[
-        Mock out the norns MIDI library:
-    ]]
     midi = { }
-
-    --[[
-        All remembered devices. It's not clear that these
-        values are ever examined in user code - we just
-        do a `midi.connect()` based on index.
-    ]]
     midi.vports = { "...", "...", "..." }
     midi.devices = { }
 
@@ -99,6 +34,38 @@ function test_Endpoint:setUp()
                 end
             }
         return midi.devices[i]
+    end
+
+    arc = { }
+
+    arc.vports = { "...", "..." }
+    arc.devices = { }
+
+    function arc.connect(i)
+        arc.devices[i] =
+            arc.devices[i] or {
+                name="arc.connected(" .. i .. ")",
+                led=function (self, ring, x, val)
+                    table.insert(log, "arc.led {r=" .. ring .. " x=" .. x .. " v=" .. val .. "}")
+                end
+                              }
+        return arc.devices[i]
+    end
+
+    grid = { }
+
+    grid.vports = { "...", "..." }
+    grid.devices = { }
+
+    function grid.connect(i)
+        grid.devices[i] =
+            grid.devices[i] or {
+                name="grid.connected(" .. i .. ")",
+                led=function (self, x, y, state)
+                    table.insert(log, "grid.led {x=" .. x .. " y=" .. y .. " state=" .. state .. "}")
+                end
+            }
+        return grid.devices[i]
     end
 
     util = { }
@@ -127,6 +94,47 @@ function test_Endpoint:setUp()
     end
 
     pages = { }
+    clock = { }
+    function clock.run(_) end
+    function clock.cancel(_) end
+end
+
+test_Start = { }
+
+function test_Start.testStart()
+    lu.assertEquals(1, 1)
+    lu.assertEquals({1, 2}, {1, 2})
+    lu.assertEquals({A=1, B=2}, {B=2, A=1})
+end
+
+test_Config = { }
+
+function test_Config:setUp()
+    setup_common(self)
+end
+
+function test_Config:tearDown()
+end
+
+function test_Config:testConfigPresent()
+    ports.setup_midi(
+        pages,
+        "TestApp",
+        {
+            port_a = {
+                name="Port A",
+                event=function(_) end
+            }
+        }
+    )
+
+    lu.assertEquals(ports.config.midi.port_a.name, "Port A")
+end
+
+test_Endpoint = { }
+
+function test_Endpoint:setUp()
+    setup_common(self)
 end
 
 function test_Endpoint:tearDown()
@@ -279,54 +287,7 @@ end
 test_ArcGroup = { }
 
 function test_ArcGroup:setUp()
-    setup_common()
-
-    self.log = { }
-    local log = self.log
-
-    --[[
-        Similar to MIDI.
-    ]]
-    arc = { }
-
-    arc.vports = { "...", "..." }
-    arc.devices = { }
-
-    function arc.connect(i)
-        arc.devices[i] =
-            arc.devices[i] or {
-                name="arc.connected(" .. i .. ")",
-                led=function (self, ring, x, val)
-                    table.insert(log, "arc.led {r=" .. ring .. " x=" .. x .. " v=" .. val .. "}")
-                end
-            }
-        return arc.devices[i]
-    end
-
-    util = { }
-
-    function util.trim_string_to_width(str, w)
-        lu.assertNotNil(str)
-        return str
-    end
-
-    params = { }
-
-    -- TODO: in the docs this is id * label.
-    function params:add_separator(header)
-        table.insert(log, "add_separator " .. header)
-    end
-
-    function params:add_option(id, name, options, default)
-        table.insert(log, "add_option " .. id .. " " .. name .. " " .. inspect.inspect(options) .. " " .. default)
-    end
-
-    function params:set_action(id, callback)
-        table.insert(log, "set_action " .. id)
-
-        self.actions = self.actions or { }
-        self.actions[id] = callback
-    end
+    setup_common(self)
 end
 
 function test_ArcGroup:tearDown()
@@ -412,54 +373,7 @@ end
 test_GridGroup = { }
 
 function test_GridGroup:setUp()
-    setup_common()
-
-    self.log = { }
-    local log = self.log
-
-    --[[
-        Similar to MIDI.
-    ]]
-    grid = { }
-
-    grid.vports = { "...", "..." }
-    grid.devices = { }
-
-    function grid.connect(i)
-        grid.devices[i] =
-            grid.devices[i] or {
-                name="grid.connected(" .. i .. ")",
-                led=function (self, x, y, state)
-                    table.insert(log, "grid.led {x=" .. x .. " y=" .. y .. " state=" .. state .. "}")
-                end
-            }
-        return grid.devices[i]
-    end
-
-    util = { }
-
-    function util.trim_string_to_width(str, w)
-        lu.assertNotNil(str)
-        return str
-    end
-
-    params = { }
-
-    -- TODO: in the docs this is id * label.
-    function params:add_separator(header)
-        table.insert(log, "add_separator " .. header)
-    end
-
-    function params:add_option(id, name, options, default)
-        table.insert(log, "add_option " .. id .. " " .. name .. " " .. inspect.inspect(options) .. " " .. default)
-    end
-
-    function params:set_action(id, callback)
-        table.insert(log, "set_action " .. id)
-
-        self.actions = self.actions or { }
-        self.actions[id] = callback
-    end
+    setup_common(self)
 end
 
 function test_GridGroup:tearDown()
@@ -541,50 +455,7 @@ end
 test_DeviceGroup = { }
 
 function test_DeviceGroup:setUp()
-    self.log = { }
-    local log = self.log
-
-    setup_common()
-
-    midi = { }
-    midi.vports = { "...", "...", "..." }
-    midi.devices = { }
-
-    function midi.connect(i)
-        midi.devices[i] =
-            midi.devices[i] or {
-                name="midi.connected(" .. i .. ")",
-                send=function (self, x) end
-            }
-        return midi.devices[i]
-    end
-
-    util = { }
-
-    function util.trim_string_to_width(str, w)
-        lu.assertNotNil(str)
-        return str
-    end
-
-    params = { }
-
-    -- TODO: in the docs this is id * label.
-    function params:add_separator(header)
-        table.insert(log, "add_separator " .. header)
-    end
-
-    function params:add_option(id, name, options, default)
-        table.insert(log, "add_option " .. id .. " " .. name .. " " .. inspect.inspect(options) .. " " .. default)
-    end
-
-    function params:set_action(id, callback)
-        table.insert(log, "set_action " .. id)
-
-        self.actions = self.actions or { }
-        self.actions[id] = callback
-    end
-
-    pages = { }
+    setup_common(self)
 end
 
 function test_DeviceGroup:tearDown()
@@ -601,6 +472,14 @@ function test_DeviceGroup:testBasics()
     }
 
     local group = device_group.DeviceGroup.new("MyApp", "MIDI", midi, {"event"}, callbacks)
+    lu.assertEquals(
+        self.log,
+        {
+            "add_separator MyApp [MIDI]",
+            'add_option port_a Port A { "port 1: midi.connected(1)", "port 2: midi.connected(2)", "port 3: midi.connected(3)" } 1',
+            "set_action port_a"
+        }
+    )
 end
 
 runner = lu.LuaUnit.new()

@@ -6,7 +6,7 @@
 local DeviceGroup = { }
 DeviceGroup.__index = DeviceGroup
 
-function DeviceGroup:fire_led(key)
+local function fire_led(self, key)
     -- Kill any existing "off"-timer:
     local cr = self.coroutine_ids[key]
     if cr then clock.cancel(cr) end
@@ -24,92 +24,39 @@ function DeviceGroup:fire_led(key)
 end
 
 --[[
-    Create a new management object for a class of devices
-    (MIDI, grids, arcs) - also side-effects to plant
-    parameters.
+    Connect to all device slots. Returns array
+    of devices.
 ]]
+local function connect_all(api)
+    local result = { }
 
-function DeviceGroup.new(app_name, group_name, lib, cb_names, callbacks)
-    local result = {
-        lib = lib,                       -- norns API: midi / grid / arc
-        coroutine_ids = { },
-        leds_on = { }
-    }
-
-    params:add_separator(app_name .. " [" .. group_name .. "]")
-
-    --[[
-        Set up endpoints via virtual ports. We're building a map
-        from application keys to virtual port indices; it's possible
-        to swap other devices into these ports after the fact.
-    ]]
-
-    --[[
-        Map from keys to vport indices (mutable!):
-    ]]
-    local keys_to_ids = { }
-
-    -- Arrays indexed by vport:
-    local devices = { }
-    local vnames = { }
-
-    for i = 1, #lib.vports do
-        --[[
-            The result of [midi/grid/arc].connect() still seems to be related to
-            virtual slot: swap in a different "device" in system settings
-            and that new device kicks in.
-        ]]
-        devices[i] = lib.connect(i)
-
-        --[[
-            The trim is mainly for the parameter page. (Perhaps we should
-            have a second table with longer names for the script page.)
-            The names don't update if system device assignments change:
-            the script will need to be reloaded.
-        ]]
-        table.insert(
-            vnames,
-            "port "..i..": "..util.trim_string_to_width(devices[i].name, 40)
-        )
-
-        --[[
-            Event handling: given an id, callback if a key maps to that id.
-            Fiddly because we might have the same id as a target for multiple
-            keys (especially when manually configuring the script) so we
-            can't just maintain a reverse table. We do it by iterating
-            through the original.
-
-            Depending on the type of device we're configuring (midi/grid/arc)
-            the callback field is different. Arcs have two callbacks.
-        ]]
-        for _, cb_name in ipairs(cb_names) do
-            devices[i][cb_name] =
-                --[[
-                    Is there a better way of doing varargs? Grid/arc callbacks
-                    take two arguments.
-                ]]
-                function (a, b, c) -- !!!!!!! varargs!
-                    -- print("PORT [" .. i .. "]")
-                    --[[
-                        This is a filter: we see input from all active ports,
-                        but have to select according to our param. We may
-                        get multiple matches.
-                    ]]
-                    for key, id in pairs(keys_to_ids) do
-                        if i == id then
-                            local f = callbacks[key][cb_name]
-                            -- Ignore if we've not provided a callback:
-                            if f then f(a, b, c) end
-                            -- On-screen monitor regardless:
-                            result:fire_led(key)
-                        end
-                    end
-                end
-        end
+    for i = 1, #api.vports do
+        table.insert(result, api.connect(i))
     end
 
+    return result
+end
+
+--[[
+    Build out names for device selection.
+]]
+local function selection_names(devices)
+    local result = { }
+
+    for i = 1, #devices do
+        table.insert(
+            result,
+            "port "..i..": "..util.trim_string_to_width(devices[i].name, 40)
+        )
+    end
+
+    return result
+end
+
+local function sorted_endpoint_names(callbacks)
     --[[
-        When establishing the params we force alphabetical order.
+        When establishing the params we force alphabetical order
+        on our endpoints.
         We can't rely on the key order in callbacks anyway,
         and we need consistency for our unit tests(!).
     ]]
@@ -119,21 +66,73 @@ function DeviceGroup.new(app_name, group_name, lib, cb_names, callbacks)
     end
     table.sort(keys)
 
-    for i, k in ipairs(keys) do
-        keys_to_ids[k] = i
-        result[k] = devices[i]
-        params:add_option(k, callbacks[k].name, vnames, i)
+    return keys
+end
+
+--[[
+    Create a new management object for a class of devices
+    (MIDI, grids, arcs) - also side-effects to plant
+    parameters.
+]]
+
+--[[
+    Set up parameter machinery.
+    Returns: map from key to device index.
+]]
+
+local function setup_parameters(app_name, group_name, devices, callbacks)
+    local keys_to_idxs = { }
+
+    params:add_separator(app_name .. " [" .. group_name .. "]")
+
+    local ep_names = sorted_endpoint_names(callbacks)
+
+    for i, k in ipairs(ep_names) do
+        keys_to_idxs[k] = i
+        params:add_option(k, callbacks[k].name, selection_names(devices), i)
         params:set_action(
             k,
             function(n)
-                keys_to_ids[k] = n
-                result[k] = devices[n]
+                keys_to_idxs[k] = n
             end
         )
     end
 
-    -- This one helps with unit tests(!):
-    result._ids = keys_to_ids
+    return keys_to_idxs
+end
+
+function DeviceGroup.new(app_name, group_name, api, callbacks)
+    local result = {
+        api = api,                       -- norns API: midi / grid / arc
+        coroutine_ids = { },
+        leds_on = { }
+    }
+
+    local devices = connect_all(api)
+    local keys_to_idxs = setup_parameters(app_name, group_name, devices, callbacks)
+
+    --[[
+        Iterate over the endpoint keys. For each one, establish each of
+        its callbacks.
+    ]]
+
+    for k, i in pairs(keys_to_idxs) do
+        dev = devices[i]
+        callback_set = callbacks[k]
+
+        for fname, fn in pairs(callback_set) do
+            if fname ~= "name" then
+                dev[fname] =
+                    function (...)
+                        local arg = {...}
+                        fn(table.unpack(arg))
+                        fire_led(result, k)
+                    end
+            end
+        end
+
+        result[k] = dev
+    end
 
     return setmetatable(result, DeviceGroup)
 end

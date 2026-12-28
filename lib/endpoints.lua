@@ -31,6 +31,8 @@
     endpoint. This is how we transmit.
 ]]
 
+local device_group = require "endpoints.lib.device-group"
+
 -- TEMPORARY:
 -- local inspect = require "inspect"
 
@@ -252,7 +254,7 @@ local function setup_type(app_name, dev_table, callback_fns, callbacks)
     return setup_devices(dev_table, callback_fns, callbacks)
 end
 
-function M.setup_midi(pages, app_name, callbacks)
+function M.setup_midi_OLD(pages, app_name, callbacks)
     M.pages = pages
     -- print("midi inside setup_midi", inspect(midi))
     M.endpoints.midi = setup_type(app_name .. " [MIDI]", midi, {"event"}, callbacks)
@@ -262,7 +264,11 @@ function M.setup_midi(pages, app_name, callbacks)
     M.config.midi = callbacks
 end
 
-function M.setup_grids(pages, app_name, callbacks)
+function M.setup_midi(pages, app_name, callbacks)
+    return device_group.DeviceGroup.new(app_name, "midi", midi, callbacks)
+end
+
+function M.setup_grids_OLD(pages, app_name, callbacks)
     M.pages = pages
     -- print("grid inside setup_grids", inspect(grid))
     M.endpoints.grids = setup_type(app_name .. " [grids]", grid, {"key"}, callbacks)
@@ -270,12 +276,20 @@ function M.setup_grids(pages, app_name, callbacks)
     M.config.grids = callbacks
 end
 
-function M.setup_arcs(pages, app_name, callbacks)
+function M.setup_grids(pages, app_name, callbacks)
+    return device_group.DeviceGroup.new(app_name, "grids", grid, callbacks)
+end
+
+function M.setup_arcs_OLD(pages, app_name, callbacks)
     M.pages = pages
     -- print("arc inside setup_arcs", inspect(arc))
     M.endpoints.arcs = setup_type(app_name .. " [arcs]", arc, {"key", "delta"}, callbacks)
     M.config = M.config or { }
     M.config.arcs = callbacks
+end
+
+function M.setup_arcs(pages, app_name, callbacks)
+    return device_group.DeviceGroup.new(app_name, "arcs", arc, callbacks)
 end
 
 return M

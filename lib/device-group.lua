@@ -6,9 +6,15 @@
 local DeviceGroup = { }
 DeviceGroup.__index = DeviceGroup
 
+--[[
+    Create a new management object for a class of devices
+    (MIDI, grids, arcs) - also side-effects to plant
+    parameters.
+]]
+
 function DeviceGroup.new(app_name, group_name, lib, cb_names, callbacks)
     local result = {
-        lib = lib                       -- midi / grid / arc
+        lib = lib                       -- norns API: midi / grid / arc
     }
 
     params:add_separator(app_name .. " [" .. group_name .. "]")

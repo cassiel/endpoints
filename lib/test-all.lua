@@ -95,8 +95,14 @@ local function setup_common(self)
 
     pages = { }
     clock = { }
-    function clock.run(_) end
-    function clock.cancel(_) end
+    function clock.run(_)
+        table.insert(log, "clock.run")
+        return "clock.run"
+    end
+
+    function clock.cancel(_)
+        table.insert(log, "clock.cancel")
+    end
 end
 
 test_Start = { }
@@ -219,7 +225,8 @@ function test_Endpoint:testEvent()
             "add_separator TestApp [MIDI]",
             'add_option port_a Port A { "port 1: midi.connected(1)", "port 2: midi.connected(2)", "port 3: midi.connected(3)" } 1',
             "set_action port_a",
-            "event.A: MIDI-IN"
+            "event.A: MIDI-IN",
+            "clock.run"
         }
     )
 end
@@ -365,7 +372,10 @@ function test_ArcGroup:testReceiveFromArc()
             "add_separator ArcApp [arcs]",
             'add_option arc_port Arc 4 { "port 1: arc.connected(1)", "port 2: arc.connected(2)" } 1',
             "set_action arc_port",
-            "arc callback n=1 d=5"
+            "clock.run",
+            "arc callback n=1 d=5",
+            "clock.cancel",
+            "clock.run"
         }
     )
 end
@@ -447,7 +457,8 @@ function test_GridGroup:testReceiveFromGrid()
             "add_separator GridApp [grids]",
             'add_option grid_port Grid 4 { "port 1: grid.connected(1)", "port 2: grid.connected(2)" } 1',
             "set_action grid_port",
-            "grid callback x=1 y=2 state=15"
+            "grid callback x=1 y=2 state=15",
+            "clock.run"
         }
     )
 end

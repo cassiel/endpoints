@@ -47,8 +47,10 @@ local function setup_common(self)
                 name="arc.connected(" .. i .. ")",
                 led=function (self, ring, x, val)
                     table.insert(log, "arc.led {r=" .. ring .. " x=" .. x .. " v=" .. val .. "}")
-                end
-                              }
+                end,
+                key=function () table.insert(log, "arc default key " .. i) end,
+                delta=function () table.insert(log, "arc default delta " .. i) end
+            }
         return arc.devices[i]
     end
 
@@ -489,6 +491,84 @@ function test_DeviceGroup:testBasics()
             "add_separator MyApp [MIDI]",
             'add_option port_a Port A { "port 1: midi.connected(1)", "port 2: midi.connected(2)", "port 3: midi.connected(3)" } 1',
             "set_action port_a"
+        }
+    )
+end
+
+function test_DeviceGroup:testTransmitToArc()
+    local callbacks = {
+        arc4 = {name="Arc 4"}
+    }
+
+    -- Outgoing call only, no callbacks:
+    local group = device_group.DeviceGroup.new("ArcApp", "Arcs", arc, { }, callbacks)
+
+    group.arc4:led(1, 20, 15)
+
+    lu.assertEquals(
+        self.log,
+        {
+            "add_separator ArcApp [Arcs]",
+            'add_option arc4 Arc 4 { "port 1: arc.connected(1)", "port 2: arc.connected(2)" } 1',
+            "set_action arc4",
+            "arc.led {r=1 x=20 v=15}"
+        }
+    )
+end
+
+function test_DeviceGroup:testReceiveFromArcNoKey()
+    local callbacks = {
+        arc4={
+            name="Arc 4",
+            delta=function (n, d)
+                table.insert(self.log, "arc delta n=" .. n .. " d=" .. d)
+            end
+        }
+    }
+
+    local group = device_group.DeviceGroup.new("ArcApp", "Arcs", arc, {"delta"}, callbacks)
+
+    arc.devices[1].key(1, 1)    -- Should be ignored - default API response from norns.
+    arc.devices[1].delta(1, 5)
+
+    lu.assertEquals(
+        self.log,
+        {
+            "add_separator ArcApp [Arcs]",
+            'add_option arc4 Arc 4 { "port 1: arc.connected(1)", "port 2: arc.connected(2)" } 1',
+            "set_action arc4",
+            "arc default key 1",
+            "arc delta n=1 d=5",
+            "clock.run"
+        }
+    )
+end
+
+function test_DeviceGroup:testReceiveFromArcWithKey()
+    local callbacks = {
+        arc4={
+            name="Arc 4",
+            delta=function (n, d)
+                table.insert(self.log, "arc delta n=" .. n .. " d=" .. d)
+            end
+        }
+    }
+
+    local group = device_group.DeviceGroup.new("ArcApp", "Arcs", arc, {"key", "delta"}, callbacks)
+
+    arc.devices[1].key(1, 1)    -- Should flash.
+    arc.devices[1].delta(1, 5)
+
+    lu.assertEquals(
+        self.log,
+        {
+            "add_separator ArcApp [Arcs]",
+            'add_option arc4 Arc 4 { "port 1: arc.connected(1)", "port 2: arc.connected(2)" } 1',
+            "set_action arc4",
+            "clock.run",
+            "arc delta n=1 d=5",
+            "clock.cancel",
+            "clock.run"
         }
     )
 end

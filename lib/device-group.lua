@@ -6,6 +6,23 @@
 local DeviceGroup = { }
 DeviceGroup.__index = DeviceGroup
 
+function DeviceGroup:fire_led(key)
+    -- Kill any existing "off"-timer:
+    local cr = self.coroutine_ids[key]
+    if cr then clock.cancel(cr) end
+
+    -- Timer for the "on" ... "off":
+    self.coroutine_ids[key] = clock.run(
+        function ()
+            self.leds_on[key] = true
+            M.redraw()
+            clock.sleep(0.1)
+            self.leds_on[key] = false
+            M.redraw()
+        end
+    )
+end
+
 --[[
     Create a new management object for a class of devices
     (MIDI, grids, arcs) - also side-effects to plant
@@ -14,7 +31,9 @@ DeviceGroup.__index = DeviceGroup
 
 function DeviceGroup.new(app_name, group_name, lib, cb_names, callbacks)
     local result = {
-        lib = lib                       -- norns API: midi / grid / arc
+        lib = lib,                       -- norns API: midi / grid / arc
+        coroutine_ids = { },
+        leds_on = { }
     }
 
     params:add_separator(app_name .. " [" .. group_name .. "]")
@@ -29,13 +48,6 @@ function DeviceGroup.new(app_name, group_name, lib, cb_names, callbacks)
         Map from keys to vport indices (mutable!):
     ]]
     local keys_to_ids = { }
-
-    --[[
-        Similar: map keys directly to devices. There's
-        no intermediate processing here, like there needs to be with
-        event handers which would be much harder to dynamically patch.
-    ]]
-    local keys_to_devices = { }
 
     -- Arrays indexed by vport:
     local devices = { }
@@ -89,7 +101,7 @@ function DeviceGroup.new(app_name, group_name, lib, cb_names, callbacks)
                             -- Ignore if we've not provided a callback:
                             if f then f(a, b, c) end
                             -- On-screen monitor regardless:
-                            fire_led(key)
+                            result:fire_led(key)
                         end
                     end
                 end
@@ -109,20 +121,19 @@ function DeviceGroup.new(app_name, group_name, lib, cb_names, callbacks)
 
     for i, k in ipairs(keys) do
         keys_to_ids[k] = i
-        keys_to_devices[k] = devices[i]
+        result[k] = devices[i]
         params:add_option(k, callbacks[k].name, vnames, i)
         params:set_action(
             k,
             function(n)
                 keys_to_ids[k] = n
-                keys_to_devices[k] = devices[n]
+                result[k] = devices[n]
             end
         )
     end
 
     -- This one helps with unit tests(!):
-    keys_to_devices._ids = keys_to_ids
-    result.keys_to_devices = keys_to_devices
+    result._ids = keys_to_ids
 
     return setmetatable(result, DeviceGroup)
 end
@@ -130,7 +141,6 @@ end
 return {
     DeviceGroup = DeviceGroup
 }
-
 
 --[[ Local Variables:    ]]
 --[[ lua-indent-level: 4 ]]
